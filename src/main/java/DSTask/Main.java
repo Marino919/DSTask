@@ -65,26 +65,25 @@ public class Main {
                 throw new Error(e.getMessage());
             }
 
-            if (!command.contains("LOGIN")) { //LOGIN produces no response yet
-                try {
-                    selector.select();
-                } catch (IOException e) {
-                    throw new Error("Selector failed");
-                }
-
-                Set<SelectionKey> keys = selector.selectedKeys();
-                netKit = (NetKit) serverChannelKey.attachment();
-                if (!keys.isEmpty() && serverChannelKey.isReadable()) {
-                    String response;
-                    try {
-                        response = netKit.loadResponse();
-                    } catch (IOException e) {
-                        throw new Error(e.getMessage());
-                    }
-                    System.out.print("response -> " + response);
-
-                }
+            try {
+                selector.select();
+            } catch (IOException e) {
+                throw new Error("Selector failed");
             }
+
+            Set<SelectionKey> keys = selector.selectedKeys();
+            netKit = (NetKit) serverChannelKey.attachment();
+            if (!keys.isEmpty() && serverChannelKey.isReadable()) {
+                String response;
+                try {
+                    response = netKit.loadResponse();
+                } catch (IOException e) {
+                    throw new Error(e.getMessage());
+                }
+                System.out.print("response -> " + response);
+
+            }
+
         }
     }
 }
