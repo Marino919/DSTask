@@ -84,6 +84,27 @@ public class NetKit {
 
     }
 
+    public String sendAndAwait(String string) {
+
+        try {
+            sendCommand(string);
+
+            while (true) {
+                selector.select();
+                Set<SelectionKey> keys = selector.selectedKeys();
+                SelectionKey key = keys.iterator().next();
+                if (!keys.isEmpty() && key.isReadable()) {
+                    String response;
+                    response = loadResponse();
+                    return response;
+                }
+            }
+        } catch (IOException e) {
+            return null;
+        }
+
+    }
+
     public boolean logIn(String command) throws IOException {
         if (!(command.contains("LOGIN") || command.contains("REGISTER"))) return false;
 
