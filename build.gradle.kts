@@ -1,5 +1,13 @@
 plugins {
     id("java")
+    id("application")
+}
+application {
+    mainClass.set("DSTask.Main")   // include the package if Main has one, e.g. "DSTask.Main"
+}
+
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }
 
 group = "org.example"
