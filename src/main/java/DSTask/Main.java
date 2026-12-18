@@ -16,6 +16,8 @@ public class Main {
         SelectionKey serverChannelKey;
         Selector selector;
         Scanner scanner;
+        NetKit netKit;
+        boolean loggedIn = false;
 
         try {
             System.out.print("Getting selector...");
@@ -32,7 +34,7 @@ public class Main {
             serverChannel.setOption(StandardSocketOptions.SO_REUSEADDR, true);
             serverChannel.connect(new InetSocketAddress("localhost", 4000));
             serverChannel.configureBlocking(false);
-            NetKit netKit = new NetKit(serverChannel);
+            netKit = new NetKit(serverChannel, selector);
             serverChannelKey = serverChannel.register(selector, SelectionKey.OP_READ);
             serverChannelKey.attach(netKit);
 
@@ -45,42 +47,29 @@ public class Main {
 
         System.out.println("Connection established!");
 
-        NetKit netKit = (NetKit) serverChannelKey.attachment();
+        //Log in
+        while (!loggedIn) {
+            String command;
+            try {
+                command = scanner.nextLine();
+                loggedIn = netKit.logIn(command);
+            } catch (NoSuchElementException e) {
+                continue;
+            } catch (IOException e) {
+                throw new Error(e.getMessage());
+            }
+        }
 
+        //Only commands now
         while (true) {
             String command;
             try {
                 command = scanner.nextLine();
+                System.out.println("Login working");
             } catch (NoSuchElementException e) {
                 continue;
             }
 
-            netKit = (NetKit) serverChannelKey.attachment();
-
-            try {
-                netKit.sendCommand(command);
-            } catch (IOException e) {
-                throw new Error(e.getMessage());
-            }
-
-            try {
-                selector.select();
-            } catch (IOException e) {
-                throw new Error("Selector failed");
-            }
-
-            Set<SelectionKey> keys = selector.selectedKeys();
-            netKit = (NetKit) serverChannelKey.attachment();
-            if (!keys.isEmpty() && serverChannelKey.isReadable()) {
-                String response;
-                try {
-                    response = netKit.loadResponse();
-                } catch (IOException e) {
-                    throw new Error(e.getMessage());
-                }
-                System.out.print("response -> " + response);
-
-            }
 
         }
     }

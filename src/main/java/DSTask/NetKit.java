@@ -2,12 +2,16 @@ package DSTask;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 public class NetKit {
     private final ByteBufferPair bufferPair;
     private final SocketChannel serverChannel;
+    private final Selector selector;
 
     public ByteBufferPair getBufferPair() {
         return bufferPair;
@@ -15,9 +19,10 @@ public class NetKit {
     public SocketChannel getServerChannel() {
         return serverChannel;
     }
-    public NetKit(SocketChannel serverChannel) {
+    public NetKit(SocketChannel serverChannel, Selector selector) {
         this.bufferPair = new ByteBufferPair();
         this.serverChannel = serverChannel;
+        this.selector = selector;
     }
 
     public void sendCommand(String command) throws IOException {
@@ -79,4 +84,29 @@ public class NetKit {
 
     }
 
+    public boolean logIn(String command) throws IOException {
+        if (!(command.contains("LOGIN") || command.contains("REGISTER"))) return false;
+
+        sendCommand(command);
+        selector.select();
+
+        Set<SelectionKey> keys = selector.selectedKeys();
+        SelectionKey key = keys.iterator().next();
+        if (!keys.isEmpty() && key.isReadable()) {
+            String response;
+            response = loadResponse();
+
+            if (response.contains("Login successfully")) {
+                System.out.print("response -> " + response);
+                return true;
+            } else {
+                System.out.print("response -> " + response);
+                return false;
+            }
+
+        } else {
+            return false;
+        }
+
+    }
 }
