@@ -1,0 +1,33 @@
+2027-01-01 # TODAY: matisa_kolokvij
+           # BEGIN: Trening svaki dan
+           # BEGIN: Kolokviji
+2027-01-02 # ONGOING: Kolokviji
+           # ONGOING: Trening svaki dan
+           # BEGINS: Put u bukovicu
+YYYY-MM-DD ...
+2027-01-13 # TODAY: Rodjendan
+           # END: Trening svaki dan
+           # END: Kolokviji
+YYYY-MM-DD ...
+2027-02-12 # TODAY-Maskare
+
+CREATE SPAN Kolokviji 2027-01-01 2027-01-13         //TAG OPT: [ANY][ANY], DEFAULT: BEGIN, END
+DELETE SPAN Kolokviji 2027-01-05 2027-01-07         //TAG OPT: [ANY][ANY], DEFAULT: END, BEGIN
+
+CREATE EVENT Rodjendan 2027-01-01                   //TAG: TODAY( opt: important, unimportant)
+DELETE EVENT Rodjendan 2027-01-01                   //
+DELETE EVENT Rodjendan                              // Searches this year
+
+[commnad] [type] [name] [date1] [date2] [tag1] [tag2]
+
+command:
+    CREATE
+    DELETE
+type:
+    SPAN
+    EVENT
+tag (defaults):
+    BEGINS
+    ENDS
+    TODAY
+    ONGOING
