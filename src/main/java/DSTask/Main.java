@@ -8,7 +8,6 @@ import java.nio.channels.Selector;
 import java.nio.channels.SocketChannel;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
-import java.util.Set;
 
 public class Main {
     public static void main(String[] args) {
@@ -55,17 +54,17 @@ public class Main {
                 loggedIn = netKit.logIn(command);
             } catch (NoSuchElementException e) {
                 continue;
-            } catch (IOException e) {
-                throw new Error(e.getMessage());
+            } catch (InvalidRequestException e) {
+                System.out.println("Invalid login attempt: " + e.getMessage() );
             }
         }
 
         //Only commands now
         while (true) {
-            String command;
+            String request;
             try {
-                command = scanner.nextLine();
-                System.out.println("Login working");
+                request = scanner.nextLine();
+                netKit.sendClientRequest(request);
             } catch (NoSuchElementException e) {
                 continue;
             }
