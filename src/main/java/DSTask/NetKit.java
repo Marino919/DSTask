@@ -9,9 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 public class NetKit {
     private final ByteBufferPair bufferPair;
@@ -414,6 +412,16 @@ public class NetKit {
 
     }
 
+    static final List<String> priorityList = List.of("TODAY", "END", "BEGIN", "ONGOING");
+    static int getPriority(String string){
+        for (int i = 0 ; i < priorityList.size(); i++) {
+            if (string.startsWith(priorityList.get(i))) {
+                return i;
+            }
+        }
+        return priorityList.size();
+    }
+
     private void printYear(String request) {
         String[] words = request.split(" ");
         if (words.length < 2) return;
@@ -422,6 +430,7 @@ public class NetKit {
         LocalDate ends = starts.plusYears(1);
         if (ends.isAfter(LocalDate.now().plusYears(4))) throw new InvalidRequestException("Too far ahead");
         int skippingCount = 0;
+        int checkSkippingCount = 0;
         for (LocalDate d = starts; d.isBefore(ends); d = d.plusDays(1)){
             StringBuilder getBuilder = new StringBuilder()
                     .append("GET ")
@@ -439,11 +448,25 @@ public class NetKit {
             skippingCount = 0;
             String responseValue = response.substring("VALUE: ".length());
             boolean first = true;
-            String[] events = responseValue.split(";");
+            String[] eventsSplit = responseValue.split(";");
+            ArrayList<String> events = new ArrayList<>(Arrays.asList(eventsSplit));
+            events.sort(Comparator.comparingInt(NetKit::getPriority));
+            ArrayList<String> check = new ArrayList<>(Arrays.asList(eventsSplit));
+            check.removeIf(s -> s.startsWith("ONGOING")||s.isBlank());
+
+            if (check.isEmpty()) {
+                if (checkSkippingCount == 0) {
+                    System.out.println("... ");
+                    checkSkippingCount++;
+                }
+                continue;
+            }
+
             for (String s: events) {
+                checkSkippingCount = 0;
                 if (s.isBlank()) continue;
                 if (first) {
-                    System.out.print(d + " > ");
+                    System.out.print( Colours.date + d + Colours.RESET + " > ");
                     first = false;
                 } else {
                     for (int i = 0; i < d.toString().length(); i++) {
@@ -451,8 +474,18 @@ public class NetKit {
                     }
                     System.out.print(" > ");
                 }
-
-                System.out.print(s + "\n");
+                String[] split = s.split(":");
+                if (s.contains("BEGIN")) {
+                    split[0] = Colours.beginTag + split[0] + Colours.RESET;
+                } else if (s.contains("END")) {
+                    split[0] = Colours.endTag + split[0] + Colours.RESET;
+                } else if (s.contains("ONGOING")){
+                    split[0] = Colours.ongoingTag + split[0] + Colours.RESET;
+                } else if (s.contains("TODAY")) {
+                    split[0] = Colours.todayTag + split[0] + Colours.RESET;
+                }
+                split[1] = Colours.name + split[1] + Colours.RESET;
+                System.out.print( split[0] + ":" + split[1] + "\n");
             }
         }
     }
@@ -465,9 +498,18 @@ public class NetKit {
         String[] dates = value.split(";");
 
         if (value.contains("x")) {
-            System.out.println("EVENT " + name + " --> " + dates[0]);
+            System.out.println("EVENT " +
+                                Colours.name + name + Colours.RESET +
+                                " --> " +
+                                Colours.date + dates[0] + Colours.RESET);
         } else {
-            System.out.println("PHASE " + name + " --> " + dates[0] + " to " + dates[1]);
+            System.out.println("PHASE " +
+                                Colours.name + name + Colours.RESET +
+                                " --> " +
+                                Colours.date + dates[0] + Colours.RESET +
+                                " to " +
+                                Colours.date + dates[0] + Colours.RESET);
+
         }
     }
 
@@ -535,6 +577,8 @@ public class NetKit {
                 System.out.println(e.getMessage());
             }
 
+        } else {
+            System.out.println("This command does not exist!");
         }
     }
 }
