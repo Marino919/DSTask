@@ -76,7 +76,7 @@ public class NetKit {
         }
 
         if (endPos == -1 && inBuf.position() == inBuf.capacity()) {
-            throw new Error("Server sending no \n");
+            throw new Error("Server sending no newline");
         }
 
         loadedString =  new String(buf, 0, endPos);
@@ -117,7 +117,11 @@ public class NetKit {
         if (response == null) throw new Error("Server unresponsive");
         if (response.contains("Login successfully")) {
             System.out.print("response -> " + response);
-            String openResponse = sendAndAwait("OPEN DSTask_data\n");
+            String openResponse = sendAndAwait("OPEN DSTask_names\n");
+            if (openResponse == null) throw new Error("Server unresponsive");
+            openResponse = sendAndAwait("CLOSE\n");
+            if (openResponse == null) throw new Error("Server unresponsive");
+            openResponse = sendAndAwait("OPEN DSTask_data\n");
             if (openResponse == null) throw new Error("Server unresponsive");
             return true;
         } else {
