@@ -129,7 +129,7 @@ public class NetKit {
         }
     }
 
-    public boolean eventNameExists(String name) throws Error{
+    public String eventNameSearch(String name) throws Error{
         String response = sendAndAwait("CLOSE\n");
         if (!response.contains("OK")) throw new Error("1# closing failed: getting event name");
 
@@ -143,18 +143,31 @@ public class NetKit {
         reopen = sendAndAwait("OPEN DSTask_data\n");
         if (!reopen.contains("OK")) throw new Error("2# opening failed: getting event name");
 
-        return response.contains("VALUE");
+        return response.contains("VALUE")?response:null;
 
     }
 
-    private boolean addEventName(String name) throws Error{
+    private boolean addEventName(String name, String[] dates) throws Error{
+
         String response = sendAndAwait("CLOSE\n");
         if (!response.contains("OK")) throw new Error("1# closing failed: adding event name");
 
         response = sendAndAwait("OPEN DSTask_names\n");
         if (!response.contains("OK")) throw new Error("1# Opening failed: adding event name");
 
-        response = sendAndAwait("PUT " + name.strip() + " " + "0" + "\n");
+        StringBuilder putBuilder = new StringBuilder();
+        putBuilder.append("PUT ")
+                .append(name.strip())
+                .append(" ")
+                .append(dates[0])
+                .append(";");
+        if (dates.length > 1) {
+            putBuilder.append(dates[1]);
+        } else {
+            putBuilder.append("x");
+        }
+        putBuilder.append("\n");
+        response = sendAndAwait(putBuilder.toString());
 
         String reopen = sendAndAwait("CLOSE\n");
         if (!reopen.contains("OK")) throw new Error("2# closing failed: adding event name");
@@ -185,12 +198,12 @@ public class NetKit {
         String[] words = request.split(" ");
         if (words.length < 5) return false;
         String name = words[2];
-        if (eventNameExists(name) || request.contains("/.:;,\"'")) throw new InvalidRequestException();
+        if (eventNameSearch(name)!=null || request.contains("/.:;,\"'")) throw new InvalidRequestException();
 
         String beginDateString = words[3];
         String endDateString = words[4];
-        String tag1 = (words.length >= 6)? words[5] : "BEGIN";
-        String tag2 = (words.length >= 7)? words[6] : "END";
+        String tag1 = "BEGIN";
+        String tag2 = "END";
         LocalDate beginDate;
         LocalDate endDate;
         try {
@@ -201,6 +214,8 @@ public class NetKit {
         }
         long days = ChronoUnit.DAYS.between(beginDate, endDate);
         if ( days > 365 ) throw new InvalidRequestException();
+        days = ChronoUnit.DAYS.between(LocalDate.now(), endDate);
+        if (days > 365*3) throw new InvalidRequestException("You are planning too far ahead!");
 
         for (LocalDate date = beginDate;
              date.isBefore(endDate) || date.isEqual(endDate);
@@ -238,14 +253,15 @@ public class NetKit {
             if (!response.contains("OK")) throw new Error("Unable to write to database");
         }
 
-        return addEventName(name);
+        String[] dates = {beginDateString, endDateString};
+        return addEventName(name, dates);
     }
 
     private boolean createEvent(String request) throws InvalidRequestException {
         String[] words = request.split(" ");
         if (words.length < 4) return false;
         String name = words[2];
-        if (eventNameExists(name) || request.contains("/.:;,\"'")) throw new InvalidRequestException();
+        if (eventNameSearch(name)!=null || request.contains("/.:;,\"'")) throw new InvalidRequestException();
         String dateString = words[3];
         String tag = "TODAY";
         LocalDate date;
@@ -254,6 +270,9 @@ public class NetKit {
         } catch (DateTimeParseException e) {
             throw new InvalidRequestException("Date incorrectly specified");
         }
+
+        long days = ChronoUnit.DAYS.between(LocalDate.now(), date);
+        if (days > 365*3) throw new InvalidRequestException("You are planning too far ahead!");
 
         String getDateResponse = sendAndAwait("GET " + date + "\n");
         if (getDateResponse == null) throw new Error("Server unresponsive");
@@ -275,7 +294,8 @@ public class NetKit {
 
         String response = sendAndAwait(putBuilder.toString());
         if (response == null) throw new Error("Server unresponsive");
-        return response.contains("OK") && addEventName(name);
+        String[] dates = {dateString};
+        return response.contains("OK") && addEventName(name, dates);
     }
 
     public static String deleteFromValues(String values, String name) {
@@ -304,7 +324,7 @@ public class NetKit {
         String[] words = request.split(" ");
         if (words.length < 5) return false;
         String name = words[2];
-        if (!eventNameExists(name) || request.contains("/.:;,\"'")) throw new InvalidRequestException();
+        if (eventNameSearch(name)==null || request.contains("/.:;,\"'")) throw new InvalidRequestException();
 
         String beginDateString = words[3];
         String endDateString = words[4];
@@ -354,7 +374,7 @@ public class NetKit {
         String[] words = request.split(" ");
         if (words.length < 4) return false;
         String name = words[2];
-        if (!eventNameExists(name) || request.contains("/.:;,\"'")) throw new InvalidRequestException();
+        if (eventNameSearch(name)==null || request.contains("/.:;,\"'")) throw new InvalidRequestException();
 
         String dateString = words[3];
         LocalDate date;
@@ -398,9 +418,9 @@ public class NetKit {
         String[] words = request.split(" ");
         if (words.length < 2) return;
         int year = Integer.parseInt(words[1]);
-
         LocalDate starts = LocalDate.of(year, 1, 1);
         LocalDate ends = starts.plusYears(1);
+        if (ends.isAfter(LocalDate.now().plusYears(4))) throw new InvalidRequestException("Too far ahead");
         int skippingCount = 0;
         for (LocalDate d = starts; d.isBefore(ends); d = d.plusDays(1)){
             StringBuilder getBuilder = new StringBuilder()
@@ -435,8 +455,20 @@ public class NetKit {
                 System.out.print(s + "\n");
             }
         }
+    }
 
+    private void printName(String request) throws InvalidRequestException{
+        String name = request.substring("PRINT ".length());
+        String value = eventNameSearch(name);
+        if (value == null) throw new InvalidRequestException("Name not found");
+        value = value.substring("VALUE: ".length());
+        String[] dates = value.split(";");
 
+        if (value.contains("x")) {
+            System.out.println("EVENT " + name + " --> " + dates[0]);
+        } else {
+            System.out.println("PHASE " + name + " --> " + dates[0] + " to " + dates[1]);
+        }
     }
 
     public void sendClientRequest(String request) {
@@ -487,8 +519,22 @@ public class NetKit {
             } catch (InvalidRequestException e) {
                 System.out.println(e.getMessage());
             }
-        } else if (request.startsWith("PRINT ")) {
-            printYear(request);
+        } else if (request.startsWith("PRINT -y ")) {
+            try {
+                request = request.replace("-y ", "");
+                printYear(request);
+            } catch (InvalidRequestException e) {
+                System.out.println(e.getMessage());
+            }
+
+        }else if (request.startsWith("PRINT -n ")) {
+            try {
+                request = request.replace("-n ", "");
+                printName(request);
+            } catch (InvalidRequestException e) {
+                System.out.println(e.getMessage());
+            }
+
         }
     }
 }
